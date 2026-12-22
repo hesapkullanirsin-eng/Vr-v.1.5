@@ -39,8 +39,19 @@ const grid=new T.GridHelper(80,40,0x4be0ff,0x33406e);grid.position.y=-1.6;scene.
 for(let i=0;i<22;i++){const a=i/22*6.283,h=1+Math.random()*4;box(1.8,h,1.8,mat(0x33406e),Math.sin(a)*17,h/2-1.6,Math.cos(a)*17)}
 
 const gun=new T.Group();cam.add(gun);gun.position.set(.17,-.17,-.45);
-box(.05,.06,.25,mat(0x8f9bc4),0,0,0,gun);box(.04,.11,.05,mat(0x33406e),0,-.07,.08,gun);box(.052,.012,.2,glow(0xffc53d),0,.032,0,gun);
-const flash=box(.05,.05,.05,glow(0xffee88),0,0,-.16,gun);flash.visible=false;
+const steel=new T.MeshPhongMaterial({color:0x8a9099,specular:0xffffff,shininess:70}),dark=new T.MeshPhongMaterial({color:0x2b2e33,specular:0x666666,shininess:25}),poly=new T.MeshPhongMaterial({color:0x17181b,shininess:8});
+box(.042,.04,.23,steel,0,.012,-.02,gun);
+box(.038,.026,.19,dark,0,-.02,-.035,gun);
+const barrel=new T.Mesh(new T.CylinderGeometry(.011,.011,.04,16),dark);barrel.rotation.x=Math.PI/2;barrel.position.set(0,.012,-.145);gun.add(barrel);
+for(let i=0;i<5;i++)box(.044,.03,.004,dark,0,.012,.045+i*.01,gun);
+box(.044,.018,.04,poly,0,.02,-.01,gun);
+box(.008,.012,.012,poly,0,.038,-.12,gun);box(.026,.012,.012,poly,0,.038,.08,gun);
+const handle=new T.Group();handle.position.set(0,-.072,.062);handle.rotation.x=-.28;gun.add(handle);
+box(.036,.1,.048,poly,0,0,0,handle);box(.04,.074,.036,dark,0,-.004,0,handle);box(.042,.012,.056,poly,0,-.054,.002,handle);
+box(.012,.006,.062,dark,0,-.064,.004,gun);box(.012,.034,.006,dark,0,-.05,-.026,gun);
+const trig=box(.007,.026,.007,steel,0,-.044,.006,gun);trig.rotation.x=.3;
+const sun=new T.DirectionalLight(0xffffff,.7);sun.position.set(-1,2,1);cam.add(sun);
+const flash=box(.05,.05,.05,glow(0xffee88),0,0,-.16,gun);flash.visible=false;flash.position.set(0,.012,-.19);
 const cross=new T.Mesh(new T.RingGeometry(.012,.018,24),new T.MeshBasicMaterial({color:0xffffff,depthTest:false}));
 cross.position.z=-1.5;cross.renderOrder=9;cam.add(cross);
 
@@ -55,7 +66,7 @@ function beep(f,d,type='square',v=.08){if(!ac)return;const o=ac.createOscillator
 
 const BONES=[0,1,1,2,2,3,3,4,0,5,5,6,6,7,7,8,5,9,9,10,10,11,11,12,9,13,13,14,14,15,15,16,13,17,0,17,17,18,18,19,19,20];
 const hand3=new T.Group();hand3.visible=false;cam.add(hand3);
-const fx=(c,o,add)=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthTest:false,blending:add?T.AdditiveBlending:T.NormalBlending});
+const fx=(c,o,add)=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:!add,blending:add?T.AdditiveBlending:T.NormalBlending});
 const core=fx(0x2f8bff,1),halo=fx(0x1668ff,.3,1),white=fx(0xdff6ff,1),cyan=fx(0x4be0ff,1);
 const cyl=new T.CylinderGeometry(1,1,1,10,1,true),ball=new T.SphereGeometry(1,14,10),UP=new T.Vector3(0,1,0),dir=new T.Vector3();
 function part(geo,m,order){const o=new T.Mesh(geo,m);o.renderOrder=order;o.frustumCulled=false;hand3.add(o);return o}
@@ -69,21 +80,23 @@ function skeleton(p){
  sx.strokeStyle='#2f8bff';sx.fillStyle='#dff6ff';sx.lineWidth=12;sx.lineCap='round';sx.shadowColor='#4be0ff';sx.shadowBlur=18;
  for(let i=0;i<BONES.length;i+=2){const a=p[BONES[i]],b=p[BONES[i+1]];sx.beginPath();sx.moveTo(a.x*sk.width,a.y*sk.height);sx.lineTo(b.x*sk.width,b.y*sk.height);sx.stroke()}
  p.forEach(q=>{sx.beginPath();sx.arc(q.x*sk.width,q.y*sk.height,9,0,7);sx.fill()});
- const h=Math.tan(cam.fov*Math.PI/360);
- p.forEach((q,i)=>{dir.set((q.x-.5)*2*h*cam.aspect,(.5-q.y)*2*h,-1);seen?pts[i].lerp(dir,.6):pts[i].copy(dir);
-  const n=nodes[i];[n.h,n.c,n.w].forEach(o=>o.position.copy(pts[i]));n.h.scale.setScalar(n.r*2);n.c.scale.setScalar(n.r);n.w.scale.setScalar(n.r*.45)});
+ const h=Math.tan(cam.fov*Math.PI/360),at=q=>new T.Vector3((q.x-.5)*2*h*cam.aspect,(.5-q.y)*2*h,-1);
+ const mid=at(p[0]).lerp(at(p[9]),.5),k=Math.max(.2,Math.min(1.2,.11/at(p[0]).distanceTo(at(p[9]))));
+ p.forEach((q,i)=>{dir.copy(at(q)).sub(mid).multiplyScalar(k).add(mid);seen?pts[i].lerp(dir,.6):pts[i].copy(dir);
+  const n=nodes[i];[n.h,n.c,n.w].forEach(o=>o.position.copy(pts[i]));n.h.scale.setScalar(n.r*1.1);n.c.scale.setScalar(n.r*.6);n.w.scale.setScalar(n.r*.25)});
  seen=true;
  limbs.forEach(l=>{dir.subVectors(pts[l.b],pts[l.a]);const len=dir.length();dir.normalize();
-  [[l.h,.018],[l.c,.008]].forEach(([o,r])=>{o.position.addVectors(pts[l.a],pts[l.b]).multiplyScalar(.5);o.quaternion.setFromUnitVectors(UP,dir);o.scale.set(r,len,r)})});
+  [[l.h,.01],[l.c,.0045]].forEach(([o,r])=>{o.position.addVectors(pts[l.a],pts[l.b]).multiplyScalar(.5);o.quaternion.setFromUnitVectors(UP,dir);o.scale.set(r,len,r)})});
  cross.position.x+=((p[5].x-.5)*3*h*cam.aspect*1.5-cross.position.x)*.35;
  cross.position.y+=((.5-p[5].y)*3*h*1.5-cross.position.y)*.35;
 }
-gun.children.forEach(o=>{o.material.depthTest=false;o.material.transparent=true;o.renderOrder=20});
+const GRIP=new T.Vector3(0,-.072,.062),tq=new T.Quaternion(),side=new T.Quaternion().setFromEuler(new T.Euler(0,.5,0));
 const AHEAD=new T.Vector3(0,0,-1),grip=new T.Vector3(),aimv=new T.Vector3();
 function holdGun(dt){
- if(hand3.visible){grip.copy(pts[0]).lerp(pts[5],.7);gun.position.lerp(grip,.5);gun.scale.setScalar(1.4);
-  gun.quaternion.setFromUnitVectors(AHEAD,aimv.subVectors(cross.position,gun.position).normalize())}
- else{gun.position.lerp(grip.set(.17,-.17,-.45),.2);gun.scale.setScalar(1);gun.quaternion.identity()}
+ if(hand3.visible){
+  tq.setFromUnitVectors(AHEAD,aimv.subVectors(cross.position,pts[9]).normalize()).multiply(side);gun.quaternion.slerp(tq,.4);
+  grip.copy(pts[0]).lerp(pts[9],.6);grip.z-=.03;gun.position.copy(grip).sub(aimv.copy(GRIP).applyQuaternion(gun.quaternion))}
+ else{gun.position.lerp(grip.set(.14,-.13,-.5),.2);gun.quaternion.slerp(side,.2)}
 }
 let state='menu',hp,ammo,score,foes=[],shots=[],spawnT,cool,reload,count,aim=0,front=0;
 const restart=box(1.4,.6,.1,glow(0x3ddc84),0,0,0);restart.visible=false;
