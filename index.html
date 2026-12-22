@@ -19,11 +19,11 @@ button+button{background:#33406e}
 <div id="menu">
 <h1>VR Çatışma</h1>
 <p>Elini telefonun arka kamerasına göster.</p>
-<p>✊ Yumruk ya da ☝️ işaret parmağı: ateş.<br>✋ Açık el: baktığın yöne yürü.</p>
+<p>Elini sağa sola oynat: nişan alırsın. Elin kenara gidince dönersin.<br>✊ ya da ☝️ ateş, ✋ yürü, ✌️ şarjör. Başlamak için yumruk yap.</p>
 <button id="flat">Oyna</button>
 <p id="info">Telefonu yan tut, elini kameradan 30–50 cm uzakta tut.</p>
 </div>
-<video id="cam" playsinline muted style="position:fixed;right:8px;bottom:8px;width:110px;border-radius:8px"></video>
+<div style="position:fixed;right:8px;bottom:8px;width:150px"><video id="cam" playsinline muted style="display:block;width:100%;border-radius:8px"></video><canvas id="sk" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const T=THREE,R=new T.WebGLRenderer({antialias:true});
@@ -53,6 +53,24 @@ function say(a,b){if(a+b===last)return;last=a+b;g.clearRect(0,0,512,192);g.textA
 let ac;
 function beep(f,d,type='square',v=.08){if(!ac)return;const o=ac.createOscillator(),a=ac.createGain();o.type=type;o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f/4,ac.currentTime+d);a.gain.value=v;a.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(a);a.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
 
+const BONES=[0,1,1,2,2,3,3,4,0,5,5,6,6,7,7,8,5,9,9,10,10,11,11,12,9,13,13,14,14,15,15,16,13,17,0,17,17,18,18,19,19,20];
+const hm={color:0x2f8bff,depthTest:false,transparent:true,size:.025};
+const jg=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array(63),3));
+const bg=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array(BONES.length*3),3));
+const bones=new T.LineSegments(bg,new T.LineBasicMaterial({color:hm.color,depthTest:false,transparent:true})),joints=new T.Points(jg,new T.PointsMaterial(hm));
+[bones,joints].forEach(o=>{o.renderOrder=11;o.frustumCulled=false;o.visible=false;cam.add(o)});
+const sk=document.getElementById('sk'),sx=sk.getContext('2d'),aimDir=new T.Vector3();
+function skeleton(p){
+ sk.width=video.videoWidth;sk.height=video.videoHeight;bones.visible=joints.visible=!!p;if(!p)return;
+ sx.strokeStyle=sx.fillStyle='#2f8bff';sx.lineWidth=8;
+ for(let i=0;i<BONES.length;i+=2){const a=p[BONES[i]],b=p[BONES[i+1]];sx.beginPath();sx.moveTo(a.x*sk.width,a.y*sk.height);sx.lineTo(b.x*sk.width,b.y*sk.height);sx.stroke()}
+ p.forEach(q=>{sx.beginPath();sx.arc(q.x*sk.width,q.y*sk.height,9,0,7);sx.fill()});
+ const h=Math.tan(cam.fov*Math.PI/360),set=(g,i,q)=>g.attributes.position.setXYZ(i,(q.x-.5)*2*h*cam.aspect,(.5-q.y)*2*h,-1);
+ p.forEach((q,i)=>set(jg,i,q));BONES.forEach((j,i)=>set(bg,i,p[j]));
+ jg.attributes.position.needsUpdate=bg.attributes.position.needsUpdate=true;
+ cross.position.x+=((p[5].x-.5)*3*h*cam.aspect*1.5-cross.position.x)*.35;
+ cross.position.y+=((.5-p[5].y)*3*h*1.5-cross.position.y)*.35;
+}
 let state='menu',hp,ammo,score,foes=[],shots=[],spawnT,cool,reload,count,aim=0,front=0;
 const restart=box(1.4,.6,.1,glow(0x3ddc84),0,0,0);restart.visible=false;
 function clear(){foes.forEach(f=>scene.remove(f.g));shots.forEach(s=>scene.remove(s.m));foes=[];shots=[]}
@@ -66,7 +84,7 @@ function spawn(){
  foes.push({g:e,eye,body,hp:3,t:0,wait:Math.max(1.8,4-score*.1),hit:0})
 }
 const fwd=new T.Vector3(),v=new T.Vector3();
-function target(){let best=null,min=1;for(const f of foes){v.copy(f.g.position).sub(cam.position);v.y+=.2;const d=v.length(),an=fwd.angleTo(v),lim=Math.atan(.6/d);if(an/lim<min){min=an/lim;best=f}}return best}
+function target(){let best=null,min=1;for(const f of foes){v.copy(f.g.position).sub(cam.position);v.y+=.2;const d=v.length(),an=aimDir.angleTo(v),lim=Math.atan(.6/d);if(an/lim<min){min=an/lim;best=f}}return best}
 function shoot(f){
  if(state!=='play'||cool>0||reload>0||ammo<1)return;
  cool=.28;ammo--;flash.visible=true;gun.position.z=-.41;beep(420,.12);
@@ -74,14 +92,17 @@ function shoot(f){
 }
 function update(dt){
  cam.getWorldDirection(fwd);
+ aimDir.copy(cross.position).applyQuaternion(cam.quaternion).normalize();
+ if(state==='ready'){say('Elini göster','Başlamak için yumruk yap');if(hand==='fire')start();return}
+ if(state==='play'){const x=cross.position.x/(Math.tan(cam.fov*Math.PI/360)*cam.aspect*1.5);if(hand&&Math.abs(x)>.65)yaw-=Math.sign(x)*1.5*dt}
  cool-=dt;if(cool<.2)flash.visible=false;gun.position.z+=(-.45-gun.position.z)*.2;
  if(state==='count'){count-=dt;say('Elini hazırla',Math.ceil(count)+'');if(count<=0){state='play';front=Math.atan2(-fwd.x,-fwd.z)}return}
  if(state==='over'){
   say('Vuruldun! Skor: '+score,'Tekrar için yeşil kutuya bak');
   aim=fwd.angleTo(v.copy(restart.position).sub(cam.position))<.18?aim+dt:0;restart.scale.setScalar(1+aim*.3);
-  if(aim>1.5)start();return}
+  if(aim>1.5||(aim>=0&&hand==='fire'&&(overT+=dt)>1.5))start();return}
  if(reload>0){reload-=dt;if(reload<=0)ammo=12}
- else if(ammo<12&&fwd.y<-.7){reload=1;beep(900,.3,'triangle')}
+ else if(ammo<12&&(fwd.y<-.7||hand==='reload')){reload=1;beep(900,.3,'triangle')}
  spawnT-=dt;if(spawnT<=0&&foes.length<Math.min(4,1+score/5)){spawn();spawnT=Math.max(1,2.5-score*.07)}
  const t=target();cross.material.color.set(t?0xff4d5e:0xffffff);if(hand==='fire')shoot(t);
  if(hand==='walk'){const n=Math.hypot(fwd.x,fwd.z)||1;cam.position.x+=fwd.x/n*2.5*dt;cam.position.z+=fwd.z/n*2.5*dt;
@@ -93,10 +114,10 @@ function update(dt){
  }
  for(let i=shots.length-1;i>=0;i--){const m=shots[i].m;v.copy(cam.position).sub(m.position);const d=v.length();m.position.addScaledVector(v.normalize(),Math.min(d,9*dt));
   if(d<.6){scene.remove(m);shots.splice(i,1);hp--;beep(80,.4,'sawtooth',.2);if(navigator.vibrate)navigator.vibrate(150);scene.background.set(0x8a1c2b);setTimeout(()=>scene.background.set(0x141a33),150)}}
- if(hp<=0){state='over';clear();aim=0;const a=Math.atan2(-fwd.x,-fwd.z);restart.position.set(cam.position.x-Math.sin(a)*3,-.3,cam.position.z-Math.cos(a)*3);restart.lookAt(cam.position);restart.visible=true;return}
+ if(hp<=0){state='over';overT=0;clear();aim=0;const a=Math.atan2(-fwd.x,-fwd.z);restart.position.set(cam.position.x-Math.sin(a)*3,-.3,cam.position.z-Math.cos(a)*3);restart.lookAt(cam.position);restart.visible=true;return}
  let hint='';
  if(foes.length&&!t){const l=cam.worldToLocal(foes[0].g.position.clone());if(Math.abs(l.x)>-l.z*.7)hint=l.x<0?'  ◀':'  ▶'}
- say('Can '+'♥'.repeat(Math.max(0,hp))+'   Skor '+score+hint,reload>0?'Şarjör doluyor':ammo?'Mermi '+ammo:'Mermi bitti: yere bak!')
+ say('Can '+'♥'.repeat(Math.max(0,hp))+'   Skor '+score+hint,reload>0?'Şarjör doluyor':ammo?'Mermi '+ammo:'Mermi bitti: ✌️ yap!')
 }
 
 let ori=null,yaw=0,pitch=0,split=false,px,py;
@@ -111,7 +132,7 @@ function look(){
 R.domElement.addEventListener('pointerdown',e=>{px=e.clientX;py=e.clientY;});
 R.domElement.addEventListener('pointermove',e=>{if(px===undefined||!e.buttons&&e.pointerType==='mouse')return;yaw+=(e.clientX-px)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch+(e.clientY-py)*.005));px=e.clientX;py=e.clientY});
 
-let hand='',tracker,lastT=-1;
+let overT=0,hand='',tracker,lastT=-1;
 const video=document.getElementById('cam'),info=document.getElementById('info');
 async function track(){
  info.textContent='Kamera ve el algılama yükleniyor…';
@@ -124,17 +145,17 @@ async function track(){
 }
 function readHand(){
  if(!tracker||video.currentTime===lastT)return;lastT=video.currentTime;
- const p=tracker.detectForVideo(video,performance.now()).landmarks[0];
+ const p=tracker.detectForVideo(video,performance.now()).landmarks[0];skeleton(p);
  if(!p){hand='';return}
  const d=i=>Math.hypot(p[i].x-p[0].x,p[i].y-p[0].y);
- const open=[8,12,16,20].filter(i=>d(i)>d(i-2)*1.15).length;
- hand=open>=3?'walk':open<=1?'fire':''
+ const up=[8,12,16,20].map(i=>d(i)>d(i-2)*1.15),n=up.filter(Boolean).length;
+ hand=n>=3?'walk':up[0]&&up[1]?'reload':n<=1?'fire':''
 }
 document.getElementById('flat').onclick=async()=>{
  try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}
  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
  try{await track()}catch(e){info.textContent='Kamera veya el algılama açılamadı ('+e.name+'). Sayfayı https adresinden Chrome ya da Safari ile aç, kamera iznini ver.';return}
- document.getElementById('menu').style.display='none';start()
+ document.getElementById('menu').style.display='none';state='ready'
 };
 
 let prev=0;
