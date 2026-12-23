@@ -4,7 +4,7 @@
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#87a9c9;color:#fff;font-family:system-ui,sans-serif;touch-action:none}canvas{display:block}
 #menu{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;background:#1c2430ee}
 button{font:700 18px system-ui;padding:12px 30px;border:0;border-radius:8px;background:#ff8a3d;color:#fff}</style></head><body>
-<div id="menu"><h1>Sandbox – Sürüm 9</h1><p>İki elini de kameraya göster.<br>Attığın her adımda baktığın yöne ilerlersin.</p><button id="play">Oyna</button><p id="info">Ellerini arka kameraya göster.</p></div>
+<div id="menu"><h1>Sandbox – Sürüm 10</h1><p>İki elini de kameraya göster.<br>Attığın her adımda baktığın yöne ilerlersin.</p><button id="play">Oyna</button><p id="info">Ellerini arka kameraya göster.</p></div>
 <div style="position:fixed;right:8px;bottom:8px;width:150px"><video id="cam" playsinline muted style="display:block;width:100%;border-radius:8px"></video><canvas id="sk" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
 <div id="count" style="position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));font-weight:700"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -45,7 +45,7 @@ function makeHand(){
  const g=new T.Group();g.visible=false;cam.add(g);
  const add=(geo,m)=>{const o=new T.Mesh(geo,m);o.frustumCulled=false;g.add(o);return o};
  const pg=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array(36),3));
- const h={g,pg,p:[...Array(21)].map(()=>new T.Vector3()),seen:false,x:0,mode:'',lm:null};
+ const h={g,pg,p:[...Array(21)].map(()=>new T.Vector3()),seen:false,last:0,x:0,mode:'',lm:null};
  add(pg,skin);
  h.arm=add(new T.CylinderGeometry(.03,.042,.2,16),skin);
  h.joints=h.p.map((_,i)=>{const o=add(ball,skin);o.scale.setScalar(rad(i));return o});
@@ -56,10 +56,10 @@ function makeHand(){
 const hands=[makeHand(),makeHand()];
 const tanv=Math.tan(cam.fov*Math.PI/360);
 function updateHand(h,p){
- h.g.visible=!!p;h.lm=p;if(!p){h.seen=false;h.mode='';return}
+ if(!p&&performance.now()-h.last<250)return;h.last=performance.now()-(p?0:250);h.g.visible=!!p;h.lm=p;if(!p){h.seen=false;h.mode='';return}
  const at=q=>new T.Vector3((q.x-.5)*2*tanv*cam.aspect,(.5-q.y)*2*tanv,-1-q.z*tanv*cam.aspect*1.6);
  const mid=at(p[0]).lerp(at(p[9]),.5),k=Math.max(.2,Math.min(1.3,.11/at(p[0]).distanceTo(at(p[9]))));
- p.forEach((q,i)=>{const v=at(q);const z=v.z;v.sub(mid).multiplyScalar(k).add(mid);v.z=-1+(z-mid.z)*k;h.seen?h.p[i].lerp(v,.6):h.p[i].copy(v);h.joints[i].position.copy(h.p[i])});
+ p.forEach((q,i)=>{const v=at(q);const z=v.z;v.sub(mid).multiplyScalar(k).add(mid);v.z=-1+(z-mid.z)*k;h.seen?h.p[i].lerp(v,Math.min(1,.3+h.p[i].distanceTo(v)*15)):h.p[i].copy(v);h.joints[i].position.copy(h.p[i])});
  h.seen=true;h.x=p[0].x;
  for(const [a,b,o] of h.limbs){d3.subVectors(h.p[b],h.p[a]);const len=d3.length(),r=PB(a,b)?.022:(rad(a)+rad(b))/2;o.position.addVectors(h.p[a],h.p[b]).multiplyScalar(.5);o.quaternion.setFromUnitVectors(UP,d3.normalize());o.scale.set(r,len,r)}
  for(const [i,o] of h.nails){o.position.copy(h.p[i]).lerp(h.p[i-1],.25);o.position.z+=.012;d3.subVectors(h.p[i],h.p[i-1]).normalize();o.quaternion.setFromUnitVectors(UP,d3)}
@@ -73,7 +73,7 @@ let tracker,lastT=-1,gunHand=null,off=null;
 function read(){
  if(!tracker||video.currentTime===lastT)return;lastT=video.currentTime;
  const L=tracker.detectForVideo(video,performance.now()).landmarks.slice().sort((a,b)=>b[0].x-a[0].x);
- document.getElementById('count').textContent='Görülen el: '+L.length;updateHand(hands[0],L[0]);updateHand(hands[1],L[1]);
+ document.getElementById('count').textContent='Görülen el: '+L.length+'  Adım: '+steps;updateHand(hands[0],L[0]);updateHand(hands[1],L[1]);
  gunHand=L[0]?hands[0]:null;off=L[1]?hands[1]:gunHand;
  sk.width=video.videoWidth;sk.height=video.videoHeight;sx.strokeStyle='#2f8bff';sx.lineWidth=10;
  for(const p of L)for(let i=0;i<BONES.length;i+=2){const a=p[BONES[i]],b=p[BONES[i+1]];sx.beginPath();sx.moveTo(a.x*sk.width,a.y*sk.height);sx.lineTo(b.x*sk.width,b.y*sk.height);sx.stroke()}
@@ -93,10 +93,11 @@ function fire(){
  cool=.25;bang();const b=new T.Mesh(bg,bm);b.position.set(0,.012,-.19);gun.localToWorld(b.position);
  b.userData={v:cam.localToWorld(cross.position.clone().multiplyScalar(12)).sub(b.position).normalize().multiplyScalar(25),t:1.5};scene.add(b);bullets.push(b);flash.visible=true
 }
-let walkLeft=0,base=9.8,lastStep=0;
+let walkLeft=0,base=9.8,lastStep=0,sm=9.8,up=false,steps=0;
 addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x===null)return;
- const m=Math.hypot(g.x,g.y,g.z),t=performance.now();base+=(m-base)*.05;
- if(m-base>1.3&&t-lastStep>300){walkLeft=Math.min(1.2,walkLeft+.7);lastStep=t}});
+ const m=Math.hypot(g.x,g.y,g.z),t=performance.now();sm+=(m-sm)*.3;base+=(m-base)*.02;
+ if(!up&&sm-base>.7&&t-lastStep>300){up=true;lastStep=t;steps++;walkLeft=Math.min(1.4,walkLeft+.7)}
+ else if(sm-base<.1)up=false});
 const q1=new T.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2),q0=new T.Quaternion(),eu=new T.Euler(),Z=new T.Vector3(0,0,1),D=Math.PI/180;
 addEventListener('deviceorientation',e=>{if(e.alpha!==null)ori=e});
 R.domElement.addEventListener('pointerdown',e=>{px=e.clientX;py=e.clientY});
@@ -118,9 +119,9 @@ document.getElementById('play').onclick=async()=>{
  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission();if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}
  try{info.textContent='Kamera ve el algılama yükleniyor…';
   const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-  video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}});await video.play();
+  video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}});await video.play();
   const M=await import(base+'/vision_bundle.mjs'),f=await M.FilesetResolver.forVisionTasks(base+'/wasm');
-  tracker=await M.HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.3,minHandPresenceConfidence:.3,minTrackingConfidence:.3});
+  tracker=await M.HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5});
   document.getElementById('menu').style.display='none'
  }catch(e){info.textContent='Açılamadı ('+e.name+'). Kamera iznini kontrol et.'}
 };
