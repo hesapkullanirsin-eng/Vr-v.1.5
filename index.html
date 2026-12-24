@@ -1,40 +1,41 @@
 <!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><title>VR Sandbox</title>
+<html lang="tr"><head><meta charset="utf-8"><title>VR Taksi</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#87a9c9;color:#fff;font-family:system-ui,sans-serif;touch-action:none}canvas{display:block}
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#8fc3ea;color:#fff;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}canvas{display:block}
 #menu{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;background:#1c2430ee}
-button{font:700 18px system-ui;padding:12px 30px;border:0;border-radius:8px;background:#ff8a3d;color:#fff}</style></head><body>
-<div id="menu"><h1>Sandbox – Sürüm 10</h1><p>İki elini de kameraya göster.<br>Attığın her adımda baktığın yöne ilerlersin.</p><button id="play">Oyna</button><p id="info">Ellerini arka kameraya göster.</p></div>
-<div style="position:fixed;right:8px;bottom:8px;width:150px"><video id="cam" playsinline muted style="display:block;width:100%;border-radius:8px"></video><canvas id="sk" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
-<div id="count" style="position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));font-weight:700"></div>
+button{font:700 18px system-ui;padding:12px 30px;border:0;border-radius:8px;background:#ffc400;color:#111}
+#hud{position:fixed;left:0;right:0;top:calc(10px + env(safe-area-inset-top,0px));text-align:center;font-weight:700;text-shadow:0 1px 3px #000}
+video{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}</style></head><body>
+<div id="menu"><h1>VR Taksi – Sürüm 11</h1><p>İki elinle direksiyonu çevir.<br>Gaz: ayağını yere vur ya da ekrana basılı tut.<br>Fren: iki elini de aç ✋✋.</p><button id="play">Oyna</button><p id="info">Telefonu yan tut.</p></div>
+<div id="hud"></div><video id="cam" playsinline muted></video>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-const T=THREE,R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.appendChild(R.domElement);
-const scene=new T.Scene();scene.background=new T.Color(0x87a9c9);
-const cam=new T.PerspectiveCamera(75,1,.05,100);scene.add(cam,new T.HemisphereLight(0xffffff,0x555044,.8));
+const T=THREE,R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.appendChild(R.domElement);
+const scene=new T.Scene();scene.background=new T.Color(0x8fc3ea);scene.fog=new T.Fog(0x8fc3ea,40,130);
+const cam=new T.PerspectiveCamera(75,1,.05,200),car=new T.Group();scene.add(car,new T.HemisphereLight(0xffffff,0x555044,1));car.add(cam);cam.position.set(-.35,1.25,.2);
 function resize(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
-const mat=c=>new T.MeshLambertMaterial({color:c});
-const glow=c=>new T.MeshBasicMaterial({color:c});
-function box(w,h,d,m,x,y,z,p=scene){const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);p.add(o);return o}
-box(60,.1,60,mat(0x6f7f5a),0,-1.65,0);const grid=new T.GridHelper(60,30,0x55603f,0x55603f);grid.position.y=-1.59;scene.add(grid);
-for(let i=0;i<14;i++){const a=i/14*6.283;box(1,1,1,mat(0x9a7448),Math.sin(a)*9,-1.1,Math.cos(a)*9)}
-const gun=new T.Group();cam.add(gun);gun.position.set(.17,-.17,-.45);
-const steel=new T.MeshPhongMaterial({color:0x8a9099,specular:0xffffff,shininess:70}),dark=new T.MeshPhongMaterial({color:0x2b2e33,specular:0x666666,shininess:25}),poly=new T.MeshPhongMaterial({color:0x17181b,shininess:8});
-box(.042,.04,.23,steel,0,.012,-.02,gun);
-box(.038,.026,.19,dark,0,-.02,-.035,gun);
-const barrel=new T.Mesh(new T.CylinderGeometry(.011,.011,.04,16),dark);barrel.rotation.x=Math.PI/2;barrel.position.set(0,.012,-.145);gun.add(barrel);
-for(let i=0;i<5;i++)box(.044,.03,.004,dark,0,.012,.045+i*.01,gun);
-box(.044,.018,.04,poly,0,.02,-.01,gun);
-box(.008,.012,.012,poly,0,.038,-.12,gun);box(.026,.012,.012,poly,0,.038,.08,gun);
-const handle=new T.Group();handle.position.set(0,-.072,.062);handle.rotation.x=-.28;gun.add(handle);
-box(.036,.1,.048,poly,0,0,0,handle);box(.04,.074,.036,dark,0,-.004,0,handle);box(.042,.012,.056,poly,0,-.054,.002,handle);
-box(.012,.006,.062,dark,0,-.064,.004,gun);box(.012,.034,.006,dark,0,-.05,-.026,gun);
-const trig=box(.007,.026,.007,steel,0,-.044,.006,gun);trig.rotation.x=.3;
-const sun=new T.DirectionalLight(0xffffff,.7);sun.position.set(-1,2,1);cam.add(sun);
-const flash=box(.05,.05,.05,glow(0xffee88),0,0,-.16,gun);flash.visible=false;flash.position.set(0,.012,-.19);
+const mats={},mat=c=>mats[c]||(mats[c]=new T.MeshLambertMaterial({color:c}));
+function box(w,h,d,c,x,y,z,p=scene){const o=new T.Mesh(new T.BoxGeometry(w,h,d),mat(c));o.position.set(x,y,z);p.add(o);return o}
+// city
+box(400,.1,400,0x3b3f45,0,-.05,0);
+const G=24,walls=[0xc96f4a,0xd9c7a0,0x7d92ad,0x9aa87c,0xb58db0];
+for(let i=-6;i<6;i++)for(let j=-6;j<6;j++){const x=i*G+G/2,z=j*G+G/2,h=5+(i*7+j*13&7)*2;box(15,.2,15,0xb9b9b4,x,.1,z);box(12,h,12,walls[(i*3+j*5)&3],x,h/2,z);
+ box(.2,.02,8,0xf4f4f4,i*G,.01,z);box(8,.02,.2,0xf4f4f4,x,.01,j*G)}
+// taxi cockpit (forward is -z)
+box(1.8,.08,2.4,0x222428,0,.3,.1,car);box(1.8,.12,1,0xffc400,0,.92,-1.65,car);box(1.8,.3,.3,0x191a1d,0,.92,-1,car);
+for(const x of[-.9,.9]){box(.08,.65,2,0xffc400,x,.62,.1,car);box(.07,1,.07,0xffc400,x,1.45,-1.05,car)}
+box(1.9,.07,1.7,0xffc400,0,1.95,.15,car);box(.4,.16,.2,0xfff3b0,0,2.07,-.3,car);
+const wheel=new T.Group();wheel.position.set(-.35,.95,-.6);wheel.rotation.x=-.35;car.add(wheel);const rim=new T.Group();wheel.add(rim);
+rim.add(new T.Mesh(new T.TorusGeometry(.21,.025,10,32),mat(0x111111)));box(.4,.035,.025,0x111111,0,0,0,rim);box(.035,.2,.025,0x111111,0,-.1,0,rim);
+function foot(x){const g=new T.Group();g.position.set(x,.43,-.5);car.add(g);box(.13,.09,.27,0x1d1d20,0,0,0,g);box(.135,.03,.28,0xeeeeee,0,-.05,0,g);const leg=box(.14,.14,.5,0x35507a,0,.13,.33,g);leg.rotation.x=-.35;return g}
+const lf=foot(-.55),rf=foot(-.18),gas=box(.12,.02,.18,0x999999,-.18,.36,-.62,car);box(.12,.02,.14,0x777777,-.37,.36,-.62,car);
+// passenger and target
+const mark=new T.Group();scene.add(mark);const ring=new T.Mesh(new T.CylinderGeometry(3,3,6,24,1,true),new T.MeshBasicMaterial({color:0x3ddc84,transparent:true,opacity:.3,side:T.DoubleSide}));ring.position.y=3;mark.add(ring);
+const person=new T.Group();mark.add(person);box(.5,.9,.3,0xd1495b,0,.9,0,person);box(.32,.32,.3,0xe0ac8a,0,1.55,0,person);box(.4,.5,.25,0x2b3550,0,.25,0,person);
+let carrying=false,money=0;
+function place(){const k=()=>Math.floor(Math.random()*7)-3;do mark.position.set(k()*G,0,k()*G+G/2);while(mark.position.distanceTo(car.position)<30);person.visible=!carrying;ring.material.color.set(carrying?0xffc400:0x3ddc84)}
 
-const cross=new T.Mesh(new T.RingGeometry(.008,.012,24),new T.MeshBasicMaterial({color:0xffffff,depthTest:false}));cross.position.z=-1.5;cross.renderOrder=9;cam.add(cross);
-
+let ac;
 const BONES=[0,1,1,2,2,3,3,4,0,5,5,6,6,7,7,8,5,9,9,10,10,11,11,12,9,13,13,14,14,15,15,16,13,17,0,17,17,18,18,19,19,20,0,9,0,13,1,5];
 const skin=new T.MeshPhongMaterial({color:0xd59a76,specular:0x2a1a14,shininess:12,side:T.DoubleSide}),nail=new T.MeshPhongMaterial({color:0xe8b7a8,specular:0x777777,shininess:60});
 const cyl=new T.CylinderGeometry(1,1,1,14,1,true),ball=new T.SphereGeometry(1,16,12),UP=new T.Vector3(0,1,0),d3=new T.Vector3();
@@ -68,50 +69,45 @@ function updateHand(h,p){
  const d=i=>Math.hypot(p[i].x-p[0].x,p[i].y-p[0].y),up=[8,12,16,20].map(i=>d(i)>d(i-2)*1.15),n=up.filter(Boolean).length;
  h.mode=n>=3?'walk':up[0]&&n===1?'fire':''
 }
-const sk=document.getElementById('sk'),sx=sk.getContext('2d'),video=document.getElementById('cam'),info=document.getElementById('info');
-let tracker,lastT=-1,gunHand=null,off=null;
+
+const video=document.getElementById('cam'),info=document.getElementById('info'),hud=document.getElementById('hud');
+let tracker,lastT=-1,steer=0,brake=false,seen=0;
 function read(){
  if(!tracker||video.currentTime===lastT)return;lastT=video.currentTime;
- const L=tracker.detectForVideo(video,performance.now()).landmarks.slice().sort((a,b)=>b[0].x-a[0].x);
- document.getElementById('count').textContent='Görülen el: '+L.length+'  Adım: '+steps;updateHand(hands[0],L[0]);updateHand(hands[1],L[1]);
- gunHand=L[0]?hands[0]:null;off=L[1]?hands[1]:gunHand;
- sk.width=video.videoWidth;sk.height=video.videoHeight;sx.strokeStyle='#2f8bff';sx.lineWidth=10;
- for(const p of L)for(let i=0;i<BONES.length;i+=2){const a=p[BONES[i]],b=p[BONES[i+1]];sx.beginPath();sx.moveTo(a.x*sk.width,a.y*sk.height);sx.lineTo(b.x*sk.width,b.y*sk.height);sx.stroke()}
- if(gunHand){const q=gunHand.lm[5];cross.position.x+=((q.x-.5)*4.5*tanv*cam.aspect-cross.position.x)*.35;cross.position.y+=((.5-q.y)*4.5*tanv-cross.position.y)*.35}
+ const L=tracker.detectForVideo(video,performance.now()).landmarks.slice().sort((a,b)=>a[0].x-b[0].x);
+ updateHand(hands[0],L[0]);updateHand(hands[1],L[1]);seen=L.length;
+ brake=L.length===2&&hands[0].mode==='walk'&&hands[1].mode==='walk';
+ let a=0;if(L.length===2)a=Math.atan2((L[1][0].y-L[0][0].y)*.75,L[1][0].x-L[0][0].x);
+ else if(L.length===1)a=(L[0][0].x-.5)*1.6;
+ steer+=(Math.max(-1,Math.min(1,a/.7))-steer)*.4;if(Math.abs(a)<.08)steer*=.6
 }
-gun.visible=false;cross.visible=false;
-const GRIP=new T.Vector3(0,-.072,.062),AHEAD=new T.Vector3(0,0,-1),side=new T.Quaternion().setFromEuler(new T.Euler(0,.5,0)),tq=new T.Quaternion(),a1=new T.Vector3(),a2=new T.Vector3();
-function holdGun(){
- if(gunHand){tq.setFromUnitVectors(AHEAD,a1.subVectors(cross.position,gunHand.p[9]).normalize()).multiply(side);gun.quaternion.slerp(tq,.4);
-  a2.copy(gunHand.p[0]).lerp(gunHand.p[9],.6);a2.z-=.02;gun.position.copy(a2).sub(a1.copy(GRIP).applyQuaternion(gun.quaternion))}
- else{gun.position.lerp(a2.set(.14,-.13,-.5),.2);gun.quaternion.slerp(side,.2)}
-}
-let ac;function bang(){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type='sawtooth';o.frequency.value=300;o.frequency.exponentialRampToValueAtTime(50,ac.currentTime+.15);g.gain.value=.12;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.15);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.15)}
-const bullets=[],bg=new T.SphereGeometry(.025,8,8),bm=new T.MeshBasicMaterial({color:0xffd24a});
-let cool=0,ori=null,yaw=0,pitch=0,px,py;
-function fire(){
- cool=.25;bang();const b=new T.Mesh(bg,bm);b.position.set(0,.012,-.19);gun.localToWorld(b.position);
- b.userData={v:cam.localToWorld(cross.position.clone().multiplyScalar(12)).sub(b.position).normalize().multiplyScalar(25),t:1.5};scene.add(b);bullets.push(b);flash.visible=true
-}
-let walkLeft=0,base=9.8,lastStep=0,sm=9.8,up=false,steps=0;
-addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x===null)return;
- const m=Math.hypot(g.x,g.y,g.z),t=performance.now();sm+=(m-sm)*.3;base+=(m-base)*.02;
- if(!up&&sm-base>.7&&t-lastStep>300){up=true;lastStep=t;steps++;walkLeft=Math.min(1.4,walkLeft+.7)}
- else if(sm-base<.1)up=false});
-const q1=new T.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2),q0=new T.Quaternion(),eu=new T.Euler(),Z=new T.Vector3(0,0,1),D=Math.PI/180;
+let speed=0,gasUntil=0,touch=false,sm=9.8,base=9.8,ori=null,yaw=null,px=null,dragX=0;
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x===null)return;const m=Math.hypot(g.x,g.y,g.z);sm+=(m-sm)*.3;base+=(m-base)*.02;if(sm-base>.7)gasUntil=performance.now()+1500});
 addEventListener('deviceorientation',e=>{if(e.alpha!==null)ori=e});
-R.domElement.addEventListener('pointerdown',e=>{px=e.clientX;py=e.clientY});
-R.domElement.addEventListener('pointermove',e=>{if(px===undefined||!e.buttons&&e.pointerType==='mouse')return;yaw+=(e.clientX-px)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch+(e.clientY-py)*.005));px=e.clientX;py=e.clientY});
-flash.position.set(0,.012,-.19);
-let prev=0;
+R.domElement.addEventListener('pointerdown',e=>{touch=true;px=e.clientX});
+addEventListener('pointerup',()=>{touch=false;dragX=0});addEventListener('pointercancel',()=>{touch=false;dragX=0});
+addEventListener('pointermove',e=>{if(touch)dragX=Math.max(-1,Math.min(1,(e.clientX-px)/120))});
+const q1=new T.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2),q0=new T.Quaternion(),eu=new T.Euler(),Z=new T.Vector3(0,0,1),D=Math.PI/180,f=new T.Vector3();
+let prev=0;place();
 R.setAnimationLoop(now=>{
  const dt=Math.min(.05,(now-prev)/1000);prev=now;
- if(ori){eu.set(ori.beta*D,ori.alpha*D,-ori.gamma*D,'YXZ');cam.quaternion.setFromEuler(eu).multiply(q1).multiply(q0.setFromAxisAngle(Z,-(screen.orientation?screen.orientation.angle:window.orientation||0)*D)).premultiply(q0.setFromAxisAngle(UP,yaw))}
- else cam.rotation.set(pitch,yaw,0,'YXZ');
- read();scene.updateMatrixWorld();
- cool-=dt;if(cool<.18)flash.visible=false;
- if(walkLeft>0){const go=Math.min(walkLeft,2.4*dt);walkLeft-=go;cam.getWorldDirection(a1);a1.y=0;cam.position.addScaledVector(a1.normalize(),go);const d=Math.hypot(cam.position.x,cam.position.z);if(d>12){cam.position.x*=12/d;cam.position.z*=12/d}}
- for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.position.addScaledVector(b.userData.v,dt);if((b.userData.t-=dt)<0){scene.remove(b);bullets.splice(i,1)}}
+ if(ori){eu.set(ori.beta*D,ori.alpha*D,-ori.gamma*D,'YXZ');cam.quaternion.setFromEuler(eu).multiply(q1).multiply(q0.setFromAxisAngle(Z,-(screen.orientation?screen.orientation.angle:window.orientation||0)*D));
+  if(yaw===null){f.set(0,0,-1).applyQuaternion(cam.quaternion);yaw=-Math.atan2(-f.x,-f.z)}
+  cam.quaternion.premultiply(q0.setFromAxisAngle(UP,yaw))}
+ read();
+ if(tracker){
+  const gasOn=!brake&&(touch||now<gasUntil),s=seen?steer:dragX;
+  speed=Math.max(0,Math.min(14,speed+(gasOn?5:brake?-14:-2.5)*dt));
+  car.rotation.y-=s*Math.min(1,speed/4)*1.3*dt;
+  const nx=car.position.x-Math.sin(car.rotation.y)*speed*dt,nz=car.position.z-Math.cos(car.rotation.y)*speed*dt;
+  const inB=v=>Math.abs(((v%G)+G)%G-G/2)<7;
+  if(inB(nx)&&inB(nz)||Math.abs(nx)>140||Math.abs(nz)>140)speed=0;else car.position.set(nx,0,nz);
+  rim.rotation.z=-s*1.8;rf.rotation.x=gas.rotation.x=gasOn?-.3:0;rf.position.y=gasOn?.41:.43;
+  const dist=Math.hypot(mark.position.x-car.position.x,mark.position.z-car.position.z);
+  if(dist<4&&speed<1){if(carrying)money+=100;carrying=!carrying;place()}
+  const to=car.worldToLocal(mark.position.clone()),ang=Math.atan2(to.x,-to.z);
+  hud.textContent=(carrying?'Yolcuyu bırak':'Yolcuyu al')+' '+(Math.abs(ang)<.4?'▲':ang<0?'◀':'▶')+' '+Math.round(dist)+' m  •  '+Math.round(speed*3.6)+' km/s  •  '+money+' TL  •  El: '+seen
+ }
  R.render(scene,cam)
 });
 document.getElementById('play').onclick=async()=>{
